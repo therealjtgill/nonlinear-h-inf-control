@@ -1,4 +1,6 @@
 function C = coriolis(x, inertia_tensor)
+    % x - [roll rad, pitch rad, yaw rad, roll dot rad/s, pitch dot rad/s,
+    % yaw dot rad/s] - 6
     I = inertia_tensor;
     Ixx = I(1,1);
     Iyy = I(2,2);
