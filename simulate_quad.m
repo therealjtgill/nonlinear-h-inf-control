@@ -11,6 +11,8 @@ function [xs, us] = simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_
     %   that's added to measured states
     % disturbance_func: function that takes in time and returns a [3,1]
     %   disturbance that's applied to the control input
+    % steps_per_sample: integer indicating how many simulation steps should
+    %   be taken between calculating new controller inputs
 
     arguments
         x_init (6,1) double
