@@ -1,4 +1,4 @@
-function simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_func, noise_func, disturbance_func)
+function [xs, us] = simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_func, noise_func, disturbance_func, steps_per_sample)
     % x_init: [rpy; rpy_dot] rad, rad/s(6 elements)
     % T: end time (s)
     % dt: time between timesteps (s)
@@ -8,9 +8,9 @@ function simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_func, noise
     %     x_ref: [rpy_ref; rpy_dot_ref] rad, rad/s
     %     rpy_ddot_ref: [rpy_dot_dot_ref] rad/s^2
     % noise_func: function that takes in time and returns noise
-    % that's added to measured states
-    % disturbance_func: function that takes in time and returns a
-    % disturbance that's applied to the control input
+    %   that's added to measured states
+    % disturbance_func: function that takes in time and returns a [3,1]
+    %   disturbance that's applied to the control input
 
     arguments
         x_init (6,1) double
@@ -20,6 +20,7 @@ function simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_func, noise
         ref_trajectory_func function_handle
         noise_func function_handle = @(t) zeros(6,1);
         disturbance_func function_handle = @(t) zeros(3,1);
+        steps_per_sample uint32 = 1;
     end
 
     x = x_init;
@@ -31,14 +32,18 @@ function simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_func, noise
 
     error_integral = zeros(3,1);
 
-    xs = [x];
+    xs = [];
     us = [];
 
     dynamics_func = @(x,u)rpy_dynamics(x, u, inertia_tensor);
-    for t = 1:dt:T
+    steps = 0;
+    u_torque = zeros(3,1);
+    for t = 0:dt:T
         [x_ref, rpy_ddot_ref] = ref_trajectory_func(t);
 
-        u_torque = controller(x + noise_func(t), x_ref, rpy_ddot_ref, error_integral, inertia_tensor, w1, w2, w3, wu);
+        if (mod(steps, steps_per_sample) == 0)
+            u_torque = controller(x + noise_func(t), x_ref, rpy_ddot_ref, error_integral, inertia_tensor, w1, w2, w3, wu);
+        end
 
         error_integral = error_integral + dt * (x(1:3) - x_ref(1:3));
 
@@ -46,16 +51,7 @@ function simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_func, noise
 
         xs = [xs x];
         us = [us u_torque];
+        steps = steps + 1;
     end
-
-    size(xs)
-    size(1:dt:T)
-    plot(1:dt:T, xs(1,2:end)); hold on;
-    plot(1:dt:T, xs(2,2:end)); hold on;
-    plot(1:dt:T, xs(3,2:end));
-
-    figure; hold off;
-    plot(1:dt:T, us(1,:)); hold on;
-    plot(1:dt:T, us(2,:)); hold on;
-    plot(1:dt:T, us(3,:));
+    
 end
