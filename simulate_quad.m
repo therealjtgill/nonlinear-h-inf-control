@@ -1,8 +1,9 @@
-function [xs, us] = simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_func, noise_func, disturbance_func, steps_per_sample)
+function [xs, us] = simulate_quad(x_init, T, dt, controller_inertia_tensor, ref_trajectory_func, noise_func, disturbance_func, steps_per_sample, actual_inertia_tensor)
     % x_init: [rpy; rpy_dot] rad, rad/s(6 elements)
     % T: end time (s)
     % dt: time between timesteps (s)
-    % inertia_tensor: moment of inertia tensor in body frame (3x3 matrix)
+    % controller_inertia_tensor: moment of inertia tensor in body frame (3x3 matrix)
+    % actual_inertia_tensor
     % ref_trajectory_func: function that takes time as an argument and
     %   returns [x_ref, rpy_ddot_ref]
     %     x_ref: [rpy_ref; rpy_dot_ref] rad, rad/s
@@ -18,11 +19,12 @@ function [xs, us] = simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_
         x_init (6,1) double
         T double
         dt double
-        inertia_tensor (3,3) double
+        controller_inertia_tensor (3,3) double
         ref_trajectory_func function_handle
         noise_func function_handle = @(t) zeros(6,1);
         disturbance_func function_handle = @(t) zeros(3,1);
         steps_per_sample uint32 = 1;
+        actual_inertia_tensor (3,3) double = controller_inertia_tensor;
     end
 
     x = x_init;
@@ -37,14 +39,14 @@ function [xs, us] = simulate_quad(x_init, T, dt, inertia_tensor, ref_trajectory_
     xs = [];
     us = [];
 
-    dynamics_func = @(x,u)rpy_dynamics(x, u, inertia_tensor);
+    dynamics_func = @(x,u)rpy_dynamics(x, u, actual_inertia_tensor);
     steps = 0;
     u_torque = zeros(3,1);
     for t = 0:dt:T
         [x_ref, rpy_ddot_ref] = ref_trajectory_func(t);
 
         if (mod(steps, steps_per_sample) == 0)
-            u_torque = controller(x + noise_func(t), x_ref, rpy_ddot_ref, error_integral, inertia_tensor, w1, w2, w3, wu);
+            u_torque = controller(x + noise_func(t), x_ref, rpy_ddot_ref, error_integral, controller_inertia_tensor, w1, w2, w3, wu);
         end
 
         error_integral = error_integral + dt * (x(1:3) - x_ref(1:3));
